@@ -950,7 +950,22 @@ parse_strict_address(Config) when is_list(Config) ->
     {ok, {3089,3106,23603,50240,21952,50796,119,136}} =
 	inet:parse_strict_address("c11:0c22:5c33:c440:55c0:c66c:77:0088"),
     {ok, {3089,3106,23603,50240,0,0,119,136}} =
-	inet:parse_strict_address("c11:0c22:5c33:c440::077:0088").
+	inet:parse_strict_address("c11:0c22:5c33:c440::077:0088"),
+    %% A field is read with list_to_integer/2, which takes a sign that an
+    %% address does not have. inet_aton() rejects these too.
+    {error, einval} = inet:parse_strict_address("+1.2.3.4"),
+    {error, einval} = inet:parse_strict_address("1.+2.3.4"),
+    {error, einval} = inet:parse_strict_address("127.0.0.+1"),
+    {error, einval} = inet:parse_strict_address("+1.+2.+3.+4"),
+    {error, einval} = inet:parse_strict_address("-1.2.3.4"),
+    {error, einval} = inet:parse_address("+1.2.3.4"),
+    {error, einval} = inet:parse_address("127.0.0.+1"),
+    {error, einval} = inet:parse_address("0x+f.1"),
+    %% The forms inet_aton() does accept are unaffected
+    {ok, {127,0,0,1}} = inet:parse_address("0177.0.0.1"),
+    {ok, {127,0,0,1}} = inet:parse_address("0x7f.1"),
+    {ok, {1,2,0,3}} = inet:parse_address("1.2.3"),
+    {ok, {127,0,0,1}} = inet:parse_address("2130706433").
 
 is_ip_address(Config) when is_list(Config) ->
     IPv4Addresses = [

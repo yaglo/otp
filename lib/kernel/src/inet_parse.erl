@@ -585,6 +585,10 @@ ipv4_field("."++_=Cs, _, Rs, Base) ->
     {ipv4_field(Rs, Base),Cs};
 ipv4_field("0"++_, _, [], _) ->
     erlang:error(badarg);
+ipv4_field([C|_], _, [], _) when C =:= $+; C =:= $- ->
+    %% A field is read with list_to_integer/2, which takes a sign. An address
+    %% has none, and inet_aton() does not accept one either.
+    erlang:error(badarg);
 ipv4_field([C|Cs], N, Rs, Base) when N > 0 ->
     ipv4_field(Cs, N-1, [C|Rs], Base);
 ipv4_field(Cs, _, _, _) when is_list(Cs) ->
