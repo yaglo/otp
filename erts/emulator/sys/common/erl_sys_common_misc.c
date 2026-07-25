@@ -208,7 +208,23 @@ sys_double_to_chars_fast(double f, char *buffer, int buffer_size, int decimals,
 
     if (decimals) {
         double int_f = floor(af);
-        double frac_f = round((af - int_f) * pow10v[decimals]);
+        double frac = af - int_f;   /* exact, both operands are close */
+        double scaled = frac * pow10v[decimals];
+        double frac_f;
+
+        if (scaled - floor(scaled) == 0.5) {
+            /* The scaling rounds, so a fraction below a midpoint can land on
+               it: 0.615 by 100 gives 61.5, not 61.4999999999999991, and
+               rounding that yields 0.62 instead of 0.61. fma() rounds once,
+               so the difference from the scaled value is the exact error;
+               its sign gives the side of the midpoint. Zero is a real
+               midpoint and rounds away from zero as before. */
+            double err = fma(frac, pow10v[decimals], -scaled);
+
+            frac_f = (err < 0.0) ? floor(scaled) : floor(scaled) + 1.0;
+        }
+        else
+            frac_f = round(scaled);
 
         int_part = (Uint64)int_f;
         frac_part = (Uint64)frac_f;

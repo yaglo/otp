@@ -176,6 +176,16 @@ t_float_to_string(Config) when is_list(Config) ->
     test_fts("1.1234",1.1234,[{decimals, 6}, compact]),
     test_fts("1.00",1.005, [{decimals, 2}]),  %% 1.005 is really 1.0049999999...
     test_fts("-1.00",-1.005,[{decimals, 2}]),
+    %% Scaling by 10^Decimals lands on the midpoint and hides that the
+    %% value is below it: 0.615 is really 0.6149999999...
+    test_fts("0.61",0.615, [{decimals, 2}]),
+    test_fts("-0.61",-0.615,[{decimals, 2}]),
+    test_fts("0.01",0.015, [{decimals, 2}]),
+    test_fts("0.04",0.045, [{decimals, 2}]),
+    %% Exact midpoints still round away from zero
+    test_fts("0.13",0.125, [{decimals, 2}]),
+    test_fts("-0.13",-0.125,[{decimals, 2}]),
+    test_fts("0.38",0.375, [{decimals, 2}]),
     test_fts("0.999",0.999, [{decimals, 3}]),
     test_fts("-0.999",-0.999,[{decimals, 3}]),
     test_fts("1.0",0.999, [{decimals, 2}, compact]),
