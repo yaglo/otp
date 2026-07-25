@@ -138,6 +138,24 @@ static char* find_first_trailing_zero(char* p)
     return p;
 }
 
+/* Rounds from the whole value rather than from a scaled approximation of it,
+   for the cases the fast path below cannot represent. */
+static int
+sys_double_to_chars_exact(double f, char *buffer, int buffer_size, int decimals,
+                          int compact)
+{
+    int len = erts_snprintf(buffer, buffer_size, "%.*f", decimals, f);
+    char *p = buffer + len;
+
+    if (len >= buffer_size)
+        return -1;
+    /* Delete trailing zeroes */
+    if (compact)
+        p = find_first_trailing_zero(p);
+    *p = '\0';
+    return p - buffer;
+}
+
 int
 sys_double_to_chars(double fp, char *buffer, size_t buffer_size)
 {
@@ -194,23 +212,22 @@ sys_double_to_chars_fast(double f, char *buffer, int buffer_size, int decimals,
     }
 
     /* Don't bother with optimizing too large numbers or too large precision */
-    if (af > MAX_FLOAT || decimals >= MAX_DECIMALS) {
-        int len = erts_snprintf(buffer, buffer_size, "%.*f", decimals, f);
-        char* p = buffer + len;
-        if (len >= buffer_size)
-            return -1;
-        /* Delete trailing zeroes */
-        if (compact)
-            p = find_first_trailing_zero(p);
-        *p = '\0';
-        return p - buffer;
-    }
+    if (af > MAX_FLOAT || decimals >= MAX_DECIMALS)
+        return sys_double_to_chars_exact(f, buffer, buffer_size, decimals,
+                                         compact);
 
     if (decimals) {
         double int_f = floor(af);
         double frac = af - int_f;   /* exact, both operands are close */
         double scaled = frac * pow10v[decimals];
         double frac_f;
+
+        /* Above 2^53 the scaled fraction cannot hold every integer, so the
+           digits taken from it are not the ones the value has. Reached from
+           16 decimals up, where 10^Decimals passes 2^53. */
+        if (scaled >= (double)MAX_FLOAT)
+            return sys_double_to_chars_exact(f, buffer, buffer_size, decimals,
+                                             compact);
 
         if (scaled - floor(scaled) == 0.5) {
             /* The scaling rounds, so a fraction below a midpoint can land on

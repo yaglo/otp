@@ -186,6 +186,13 @@ t_float_to_string(Config) when is_list(Config) ->
     test_fts("0.13",0.125, [{decimals, 2}]),
     test_fts("-0.13",-0.125,[{decimals, 2}]),
     test_fts("0.38",0.375, [{decimals, 2}]),
+    %% From 16 decimals up the scaled fraction passes 2^53, where it can no
+    %% longer hold every integer and the digits taken from it are not the
+    %% ones the value has
+    test_fts("0.61499999999999999",0.615, [{decimals, 17}]),
+    test_fts("0.614999999999999991",0.615, [{decimals, 18}]),
+    test_fts("2.09799999999999986",2.098, [{decimals, 17}]),
+    test_fts("0.587872505187988281",616429/1048576, [{decimals, 18}]),
     test_fts("0.999",0.999, [{decimals, 3}]),
     test_fts("-0.999",-0.999,[{decimals, 3}]),
     test_fts("1.0",0.999, [{decimals, 2}, compact]),
