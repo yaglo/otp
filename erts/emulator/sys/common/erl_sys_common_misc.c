@@ -149,8 +149,9 @@ sys_double_to_chars_exact(double f, char *buffer, int buffer_size, int decimals,
 
     if (len >= buffer_size)
         return -1;
-    /* Delete trailing zeroes */
-    if (compact)
+    /* Delete trailing zeroes. With no decimals there is no decimal point to
+       stop at, and the zeroes belong to the integer part. */
+    if (compact && decimals)
         p = find_first_trailing_zero(p);
     *p = '\0';
     return p - buffer;

@@ -145,6 +145,11 @@ t_float_to_string(Config) when is_list(Config) ->
     test_fts("1.0",1.0,  [{decimals,   249}, compact]),
     test_fts("1",1.0,[{decimals,0}]),
     test_fts("2",1.9,[{decimals,0}]),
+    %% With no decimals there is no decimal point for compact to stop at, so
+    %% the zeroes it would delete belong to the integer part
+    test_fts("100000000000000000000",1.0e20, [{decimals,0}, compact]),
+    test_fts("-100000000000000000000",-1.0e20,[{decimals,0}, compact]),
+    test_fts("1000",1.0e3, [{decimals,0}, compact]),
     test_fts("123456789012345680.0",123456789012345678.0,
 	     [{decimals, 236}, compact]),
     {'EXIT', {badarg, _}} = (catch float_to_list(
