@@ -2260,18 +2260,29 @@ update_port(#{}, URI) ->
 
 
 update_path(#{path := Path}, empty) ->
-    encode_path(Path);
+    keep_path_a_path(encode_path(Path));
 update_path(#{host := _, path := Path0}, URI) ->
     %% When host is present in a URI the path must begin with "/" or be empty.
     Path1 = maybe_flatten_list(Path0),
     Path = make_path_absolute(Path1),
     concat(URI,encode_path(Path));
 update_path(#{path := Path}, URI) ->
-    concat(URI,encode_path(Path));
+    concat(URI,keep_path_a_path(encode_path(Path)));
 update_path(#{}, empty) ->
     empty;
 update_path(#{}, URI) ->
     URI.
+
+
+%% With no authority the path cannot begin with "//" (RFC 3986, 3.3), as it
+%% would be read back as one. Only reached for a map without a host, so a
+%% leading dot-segment is what keeps the path a path.
+keep_path_a_path(<<"//", _/binary>> = Path) ->
+    <<"/.", Path/binary>>;
+keep_path_a_path([$/,$/|_] = Path) ->
+    [$/,$.|Path];
+keep_path_a_path(Path) ->
+    Path.
 
 
 update_query(#{query := Query}, empty) ->

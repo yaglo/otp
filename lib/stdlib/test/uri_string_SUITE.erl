@@ -27,6 +27,7 @@
 
 -export([all/0, suite/0,groups/0,
          normalize/1, normalize_map/1, normalize_return_map/1, normalize_negative/1,
+         normalize_path_not_authority/1,
          normalize_binary_pct_encoded_userinfo/1,
          normalize_binary_pct_encoded_query/1,
          normalize_binary_pct_encoded_fragment/1,
@@ -90,6 +91,7 @@ all() ->
      normalize_map,
      normalize_return_map,
      normalize_negative,
+     normalize_path_not_authority,
      normalize_binary_pct_encoded_userinfo,
      normalize_binary_pct_encoded_query,
      normalize_binary_pct_encoded_fragment,
@@ -1116,6 +1118,23 @@ normalize_return_map(_Config) ->
           uri_string:normalize(
             #{scheme => <<"https">>,port => 443,path => <<>>,
               host => <<"localhost">>}, [return_map])).
+
+normalize_path_not_authority(_Config) ->
+    %% Removing dot segments can leave a path beginning with "//", which
+    %% RFC 3986 3.3 forbids without an authority since it would be read back
+    %% as one. A leading dot-segment keeps it a path.
+    "/.//b" = uri_string:normalize("/a/..//b"),
+    "/.//a" = uri_string:normalize("/..//a"),
+    "foo:/.//b" = uri_string:normalize("foo:/a/..//b"),
+    <<"/.//b">> = uri_string:normalize(<<"/a/..//b">>),
+    #{path := "/.//b"} = uri_string:parse(uri_string:normalize("/a/..//b")),
+    %% Idempotent, and unchanged where an authority is present or the path
+    %% does not begin with "//"
+    "/.//b" = uri_string:normalize(uri_string:normalize("/a/..//b")),
+    "http://h//b" = uri_string:normalize("http://h/a/..//b"),
+    "/a/b" = uri_string:normalize("/a/./b"),
+    "/b" = uri_string:normalize("/a/../b"),
+    ok.
 
 normalize_negative(_Config) ->
     {error,invalid_uri,">"} =
