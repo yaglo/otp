@@ -735,17 +735,38 @@ signbit(Fl) ->
         _ -> []
     end.
 
-%% float_data([FloatChar]) -> {[Digit],Exponent}
+%% float_data(Float) -> {[Digit],Exponent}
+%%  The digits of the value and where its decimal point falls, so that the
+%%  value is 0.Digits times 10^Exponent.
+%%
+%%  A float is Significand * 2^Exponent exactly, so its decimal expansion is
+%%  finite and can be taken from the integers. Reading the digits from a
+%%  rendering of the value instead supplies a fixed 21 of them, which are too
+%%  few to hold a large value and are themselves already rounded, so rounding
+%%  them again lands on the wrong digit.
 
 float_data(Fl) ->
-    float_data(float_to_list(Fl), []).
+    <<_:1,BinExp:11,Mantissa:52>> = <<(abs(Fl))/float>>,
+    case BinExp of
+	0 -> float_digits(Mantissa, -1074);	%Subnormal, no implicit bit
+	_ -> float_digits(Mantissa + (1 bsl 52), BinExp - 1075)
+    end.
 
-float_data([$e|E], Ds) ->
-    {lists:reverse(Ds),list_to_integer(E)+1};
-float_data([D|Cs], Ds) when D >= $0, D =< $9 ->
-    float_data(Cs, [D|Ds]);
-float_data([_|Cs], Ds) ->
-    float_data(Cs, Ds).
+float_digits(0, _Exp) -> {"0",1};
+float_digits(Sig, Exp) when Exp >= 0 ->
+    Ds = integer_to_list(Sig bsl Exp),
+    {Ds,length(Ds)};
+float_digits(Sig, Exp) ->
+    %% Sig / 2^-Exp is Sig * 5^-Exp / 10^-Exp, so the numerator holds the
+    %% digits and -Exp is how far the point moves left.
+    Ds = integer_to_list(Sig * pow5(-Exp)),
+    {Ds,length(Ds) + Exp}.
+
+pow5(N) -> pow5(N, 1).
+
+pow5(0, Acc) -> Acc;
+pow5(N, Acc) when N band 1 =:= 1 -> pow5(N-1, Acc*5);
+pow5(N, Acc) -> H = pow5(N bsr 1, 1), Acc*H*H.
 
 %%  Returns a correctly rounded string that converts to Float when
 %%  read back with list_to_float/1.

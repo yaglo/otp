@@ -23,7 +23,7 @@
 
 -export([all/0, suite/0]).
 
--export([error_1/1, float_g/1, float_w/1, otp_5403/1, otp_5813/1, otp_6230/1, 
+-export([error_1/1, float_g/1, float_w/1, format_exact_digits/1, otp_5403/1, otp_5813/1, otp_6230/1, 
          otp_6282/1, otp_6354/1, otp_6495/1, otp_6517/1, otp_6502/1,
          manpage/1, otp_6708/1, otp_7084/0, otp_7084/1, otp_7421/1,
 	 io_lib_collect_line_3_wb/1, cr_whitespace_in_string/1,
@@ -63,7 +63,7 @@ suite() ->
      {timetrap,{minutes,1}}].
 
 all() -> 
-    [error_1, float_g, float_w, otp_5403, otp_5813, otp_6230,
+    [error_1, float_g, float_w, format_exact_digits, otp_5403, otp_5813, otp_6230,
      otp_6282, otp_6354, otp_6495, otp_6517, otp_6502,
      manpage, otp_6708, otp_7084, otp_7421,
      io_lib_collect_line_3_wb, cr_whitespace_in_string,
@@ -108,6 +108,25 @@ format_neg_zero(Config) when is_list(Config) ->
     "-0.00000e+0" = fmt("~g", [NegZero]),
     "-0.00000e+0" = fmt("~e", [NegZero]),
     "-0.0" = io_lib_format:fwrite_g(NegZero),
+    ok.
+
+format_exact_digits(Config) when is_list(Config) ->
+    %% Values wider than the digits a rendering of them supplies. 1.0e23 is
+    %% stored as 99999999999999991611392, and the digits past the 17th are
+    %% the value's own rather than zeroes.
+    "99999999999999991611392.00" = fmt("~.2f", [1.0e23]),
+    "10000000000000000905969664.00" = fmt("~.2f", [1.0e25]),
+    "1000000000000000019884624838656.00" = fmt("~.2f", [1.0e30]),
+    %% Rounding at a position the supplied digits had themselves been
+    %% rounded to. 2.098 is 2.09799999999999986499688..., below the midpoint.
+    "2.09799999999999986" = fmt("~.17f", [2.098]),
+    "0.61" = fmt("~.2f", [0.615]),
+    %% Asking for more significant digits than a rendering hands out
+    "4.764004162548095820595e-227" = fmt("~.22e", [4.764004162548096e-227]),
+    %% Ordinary precisions are unaffected
+    "3.14" = fmt("~.2f", [3.14159]),
+    "1.500000" = fmt("~f", [1.5]),
+    "5.00000e-2" = fmt("~g", [0.05]),
     ok.
 
 float_g(Config) when is_list(Config) ->
